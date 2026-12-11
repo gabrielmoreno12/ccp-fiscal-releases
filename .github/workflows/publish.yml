@@ -97,3 +97,5 @@ jobs:
             gh release create $tag $installer $hashfile --target $env:GITHUB_SHA --title "CCP Fiscal $tag" --notes $notes --repo $env:GH_REPO
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# Rebuild V0.23 after syntax correction.
