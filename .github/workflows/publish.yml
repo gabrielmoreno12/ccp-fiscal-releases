@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version_tag:
-        description: 'Tag da release: v0.25-beta.1 para testes ou v0.25 para estável'
+        description: 'Tag da release: v0.26-beta.1 para testes ou v0.26 para estável'
         required: true
-        default: 'v0.25-beta.1'
+        default: 'v0.26-beta.1'
         type: string
       source_ref:
         description: 'Branch ou commit do código-fonte a compilar'
@@ -45,7 +45,7 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.25-beta.1' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.26-beta.1' }}
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
           $expected = ($env:RELEASE_TAG -replace '^v','' -replace '-beta\.\d+$','')
@@ -81,7 +81,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.25-beta.1' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.26-beta.1' }}
         run: |
           $tag = $env:RELEASE_TAG
           $installer = 'src/release/CCP_Fiscal_Setup.exe'
@@ -101,3 +101,5 @@ jobs:
 # Rebuild V0.23 after syntax correction.
 
 # Build updater integration 0.25
+
+# Fiscal row highlight fix
