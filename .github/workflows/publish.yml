@@ -1,0 +1,99 @@
+name: Build e publicação
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish.yml'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Tag da release: v0.22-beta.1 para testes ou v0.22 para estável'
+        required: true
+        default: 'v0.22-beta.1'
+        type: string
+      source_ref:
+        description: 'Branch ou commit do código-fonte a compilar'
+        required: true
+        default: 'develop/v0.22'
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: ccp-fiscal-release
+  cancel-in-progress: false
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar repositório de releases
+        uses: actions/checkout@v4
+      - name: Baixar código do aplicativo
+        uses: actions/checkout@v4
+        with:
+          repository: gabrielmoreno12/ccp-fiscal-desktop
+          ref: ${{ inputs.source_ref || 'develop/v0.22' }}
+          path: src
+          token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar dependências
+        working-directory: src
+        run: python -m pip install --disable-pip-version-check -r requirements.txt "pyinstaller>=6,<7"
+      - name: Validar versão selecionada
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.22-beta.1' }}
+        run: |
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
+          $expected = ($env:RELEASE_TAG -replace '^v','' -replace '-beta\.\d+$','')
+          $actual = (& python -c "import sys; sys.path.insert(0, 'src'); from updater import APP_VERSION; print(APP_VERSION)").Trim()
+          if ($actual -ne $expected) { throw "Tag $expected não corresponde ao aplicativo $actual" }
+      - name: Testes e sintaxe
+        working-directory: src
+        run: |
+          python -m compileall -q app.py core.py credentials.py report.py batch.py company.py updater.py
+          python -m unittest discover -s tests -v
+      - name: Gerar executável Windows
+        working-directory: src
+        run: python -m PyInstaller --noconfirm --clean --windowed --hidden-import keyring.backends.Windows --onedir --name CCP-NFSe --icon ccp.ico app.py
+      - name: Instalar Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Montar instalador e checksum
+        shell: pwsh
+        working-directory: src
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/CCP.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          (Get-FileHash release/CCP_Fiscal_Setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii release/CCP_Fiscal_Setup.sha256
+      - name: Guardar cópia de compilação
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCP-Fiscal-Windows
+          path: |
+            src/release/CCP_Fiscal_Setup.exe
+            src/release/CCP_Fiscal_Setup.sha256
+          if-no-files-found: error
+      - name: Publicar beta ou release estável
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.22-beta.1' }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $installer = 'src/release/CCP_Fiscal_Setup.exe'
+          $hashfile = 'src/release/CCP_Fiscal_Setup.sha256'
+          $prerelease = $tag.Contains('-beta.')
+          $notes = if ($prerelease) { 'Versão beta para testes. Não distribuir como estável sem validar no Windows.' } else { 'CCP Fiscal Desktop. Instalador para Windows com verificação de integridade SHA-256.' }
+          gh release view $tag --repo $env:GH_REPO *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $installer $hashfile --clobber --repo $env:GH_REPO
+          } elseif ($prerelease) {
+            gh release create $tag $installer $hashfile --target $env:GITHUB_SHA --title "CCP Fiscal $tag" --notes $notes --prerelease --repo $env:GH_REPO
+          } else {
+            gh release create $tag $installer $hashfile --target $env:GITHUB_SHA --title "CCP Fiscal $tag" --notes $notes --repo $env:GH_REPO
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
