@@ -9,12 +9,12 @@ on:
       version_tag:
         description: 'Tag da release: v0.27-beta.1 para testes ou v0.27 para estável'
         required: true
-        default: 'v0.33-beta.12'
+        default: 'v0.34-beta.1'
         type: string
       source_ref:
         description: 'Branch ou commit do código-fonte a compilar'
         required: true
-        default: '3810a9e63804cadbfae7305366d769ae723369a2'
+        default: '7010bc7444ba50e000046e48c1699ae92d019b9e'
         type: string
 permissions:
   contents: write
@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: ${{ inputs.source_ref || '3810a9e63804cadbfae7305366d769ae723369a2' }}
+          ref: ${{ inputs.source_ref || '7010bc7444ba50e000046e48c1699ae92d019b9e' }}
           path: src
           token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -45,7 +45,7 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.33-beta.12' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.34-beta.1' }}
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
           $expected = ($env:RELEASE_TAG -replace '^v','' -replace '-beta\.\d+$','')
@@ -81,7 +81,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.33-beta.12' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.34-beta.1' }}
         run: |
           $tag = $env:RELEASE_TAG
           $installer = 'src/release/CCP_Fiscal_Setup.exe'
