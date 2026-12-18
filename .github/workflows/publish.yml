@@ -9,12 +9,12 @@ on:
       version_tag:
         description: 'Tag da release: v0.27-beta.1 para testes ou v0.27 para estável'
         required: true
-        default: 'v0.35-beta.7'
+        default: 'v0.35-beta.8'
         type: string
       source_ref:
         description: 'Branch ou commit do código-fonte a compilar'
         required: true
-        default: '0ef3a4320a6bc49c56f7cc263242d9185ccf3a1b'
+        default: 'e17be1a62c31328ece34f43e7028b430d8f6c2fa'
         type: string
 permissions:
   contents: write
@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: ${{ inputs.source_ref || '0ef3a4320a6bc49c56f7cc263242d9185ccf3a1b' }}
+          ref: ${{ inputs.source_ref || 'e17be1a62c31328ece34f43e7028b430d8f6c2fa' }}
           path: src
           token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -45,7 +45,7 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.35-beta.7' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.35-beta.8' }}
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
           $expected = ($env:RELEASE_TAG -replace '^v','' -replace '-beta\.\d+$','')
@@ -59,6 +59,9 @@ jobs:
       - name: Gerar executável Windows
         working-directory: src
         run: python -m PyInstaller --noconfirm --clean --windowed --hidden-import keyring.backends.Windows --onedir --name CCP-NFSe --icon ccp.ico app.py
+      - name: Compilar receptor Chrome
+        working-directory: src
+        run: ./chrome-bridge/build-host.ps1
       - name: Instalar Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Montar instalador e checksum
@@ -81,7 +84,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.35-beta.7' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.35-beta.8' }}
         run: |
           $tag = $env:RELEASE_TAG
           $installer = 'src/release/CCP_Fiscal_Setup.exe'
