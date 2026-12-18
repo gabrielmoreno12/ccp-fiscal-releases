@@ -14,7 +14,7 @@ on:
       source_ref:
         description: 'Branch ou commit do código-fonte a compilar'
         required: true
-        default: 'c91edc6e3862b2ae0f7e72324a167fbb8d35d8f0'
+        default: 'b5b341952d0180b35ceae4468ec37bbf8acd2d48'
         type: string
 permissions:
   contents: write
@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: ${{ inputs.source_ref || 'c91edc6e3862b2ae0f7e72324a167fbb8d35d8f0' }}
+          ref: ${{ inputs.source_ref || 'b5b341952d0180b35ceae4468ec37bbf8acd2d48' }}
           path: src
           token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
           persist-credentials: false
