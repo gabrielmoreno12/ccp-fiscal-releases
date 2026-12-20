@@ -13,7 +13,7 @@ O instalador inclui o aplicativo e as dependências. Não é necessário instala
 
 ## Versões de teste
 
-Versões com a marca *Pre-release* são **beta**: destinam-se a testes e **não são oferecidas automaticamente** pelo atualizador do aplicativo. Verifique cuidadosamente antes de executar, especialmente em computadores com dados reais de clientes.
+Versões com a marca *Pre-release* são **beta**: destinam-se a testes e só entram na consulta automática quando o canal **Beta** está selecionado. Verifique cuidadosamente antes de executar, especialmente em computadores com dados reais de clientes.
 
 ## Integridade
 

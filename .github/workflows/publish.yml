@@ -1,20 +1,14 @@
 name: Build e publicação
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/publish.yml'
   workflow_dispatch:
     inputs:
       version_tag:
-        description: 'Tag da release: v0.27-beta.1 para testes ou v0.27 para estável'
+        description: 'Nova tag da versão aprovada'
         required: true
-        default: 'v0.36-beta.8'
         type: string
       source_ref:
-        description: 'Branch ou commit do código-fonte a compilar'
+        description: 'SHA completo do código-fonte aprovado'
         required: true
-        default: '264a6a786ced23f869befd20112ac5d7c990a049'
         type: string
 permissions:
   contents: write
@@ -25,13 +19,21 @@ jobs:
   build-and-publish:
     runs-on: windows-latest
     steps:
+      - name: Validar revisão antes do checkout
+        shell: pwsh
+        env:
+          SOURCE_SHA: ${{ inputs.source_ref }}
+        run: |
+          if ($env:SOURCE_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Use o SHA completo aprovado.' }
       - name: Baixar repositório de releases
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Baixar código do aplicativo
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: ${{ inputs.source_ref || '264a6a786ced23f869befd20112ac5d7c990a049' }}
+          ref: ${{ inputs.source_ref }}
           path: src
           token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -45,17 +47,26 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.36-beta.8' }}
+          RELEASE_TAG: ${{ inputs.version_tag }}
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
-          $expected = ($env:RELEASE_TAG -replace '^v','' -replace '-beta\.\d+$','')
+          $setupVersion = (Select-String -Path src/installer/CCP.iss -Pattern '^AppVersion=(.+)$').Matches.Groups[1].Value
+          if ("v$setupVersion" -cne $env:RELEASE_TAG) { throw 'Versao do instalador divergente' }
           $actual = (& python -c "import sys; sys.path.insert(0, 'src'); from updater import APP_TAG; print(APP_TAG)").Trim()
           if ($actual -ne $env:RELEASE_TAG) { throw "Tag $env:RELEASE_TAG não corresponde ao aplicativo $actual" }
       - name: Testes e sintaxe
         working-directory: src
         run: |
           python -m compileall -q bridge_monitor.py bridge_job.py bridge_control.py bridge_archive.py chrome-bridge/native_host.py pgdas_documents.py pgdas_assisted.py app.py core.py credentials.py report.py batch.py company.py updater.py safety.py sat.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Testar fluxo e diagnóstico da Bridge
+        working-directory: src
+        run: node --test tests/test_bridge_flow.js tests/test_bridge_diagnostic.js
       - name: Validar atalhos do Windows
         working-directory: src
         shell: powershell
@@ -92,27 +103,23 @@ jobs:
       - name: Publicar beta ou release estável
         shell: pwsh
         env:
+          SOURCE_SHA: ${{ inputs.source_ref }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.36-beta.8' }}
+          RELEASE_TAG: ${{ inputs.version_tag }}
         run: |
           $tag = $env:RELEASE_TAG
           $installer = 'src/release/CCP_Fiscal_Setup.exe'
           $hashfile = 'src/release/CCP_Fiscal_Setup.sha256'
           $prerelease = $tag.Contains('-beta.')
           $notes = if ($prerelease) { 'Versão beta para testes. Não distribuir como estável sem validar no Windows.' } else { 'CCP Fiscal Desktop. Instalador para Windows com verificação de integridade SHA-256.' }
+          $notes += " Fonte aprovada $env:SOURCE_SHA"
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $installer $hashfile --clobber --repo $env:GH_REPO
+            throw 'A release já existe. Selecione uma nova versão.'
           } elseif ($prerelease) {
             gh release create $tag $installer $hashfile --target $env:GITHUB_SHA --title "CCP Fiscal $tag" --notes $notes --prerelease --repo $env:GH_REPO
           } else {
             gh release create $tag $installer $hashfile --target $env:GITHUB_SHA --title "CCP Fiscal $tag" --notes $notes --repo $env:GH_REPO
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-# Rebuild V0.23 after syntax correction.
-
-# Build updater integration 0.25
-
-# Fiscal row highlight fix
