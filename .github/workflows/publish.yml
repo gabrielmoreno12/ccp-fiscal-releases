@@ -1,7 +1,7 @@
-name: Beta aprovada v0.36-beta.10
+name: Beta aprovada v0.37-beta.1
 on:
   push:
-    branches: ['release/v0.36-beta.10']
+    branches: ['release/v0.37-beta.1']
     paths: ['.github/workflows/publish.yml']
 permissions:
   contents: write
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build-and-publish:
-    if: github.event.before == '284c641a560752c680690ab12750dffa1662bf25' && github.ref == 'refs/heads/release/v0.36-beta.10'
+    if: github.event.before == '7e40382c519dd2e09b6d5525dcc73ee62b42cdef' && github.ref == 'refs/heads/release/v0.37-beta.1'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: 32d3bb044febd3d57b2d03832640e213be3617a5
+          ref: 4bc72cafe597143248a67fc04d5a2dd413c6386f
           path: src
           persist-credentials: false
       - name: Preparar Python
@@ -35,11 +35,11 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: v0.36-beta.10
+          RELEASE_TAG: v0.37-beta.1
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
           $setupVersion = ((Select-String -Path src/installer/CCP.iss -Pattern '^AppVersion=(.+)$').Matches[0].Groups[1].Value)
-          if ((git -C src rev-parse HEAD) -ne '32d3bb044febd3d57b2d03832640e213be3617a5') { throw 'Revisão inesperada' }
+          if ((git -C src rev-parse HEAD) -ne '4bc72cafe597143248a67fc04d5a2dd413c6386f') { throw 'Revisão inesperada' }
           if ("v$setupVersion" -cne $env:RELEASE_TAG) { throw 'Versao do instalador divergente' }
           $actual = (& python -c "import sys; sys.path.insert(0, 'src'); from updater import APP_TAG; print(APP_TAG)").Trim()
           if ($actual -ne $env:RELEASE_TAG) { throw "Tag $env:RELEASE_TAG não corresponde ao aplicativo $actual" }
@@ -82,7 +82,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Get-FileHash release/CCP_Fiscal_Setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii release/CCP_Fiscal_Setup.sha256
 
-      - name: Verificar migração da beta.9 e abertura da beta.10
+      - name: Verificar migração e reinício no Windows
         timeout-minutes: 8
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -125,17 +125,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: gabrielmoreno12/ccp-fiscal-releases
         run: |
-          $tag = 'v0.36-beta.10'
+          $tag = 'v0.37-beta.1'
           $notes = @'
-          Nova aba Estatísticas no menu lateral do Desktop. Acompanhe a evolução dos últimos seis meses, as cinco maiores empresas por indicador, as situações da Conferência de DAS e os totais de NFS-e. Clique nos gráficos para filtrar por mês, situação ou empresa.
+          Central de fechamento mensal, retomada segura de lotes e treinamento offline. A competência 2027 está em prévia e a transmissão permanece bloqueada até validação fiscal.
 
-          O painel usa o histórico local e não envia declarações. Períodos antigos podem ter dados incompletos. Um traço indica informação ausente. Novas conferências e consultas completas de NFS-e em produção alimentam os indicadores.
-
-          Finalize os processos fiscais antes de atualizar. O Bridge permanece na versão 0.10.1. Se já estiver nessa versão, não é preciso reinstalar a extensão.
-
-          Fonte aprovada https://github.com/gabrielmoreno12/ccp-fiscal-desktop/commit/32d3bb044febd3d57b2d03832640e213be3617a5
+Fonte aprovada https://github.com/gabrielmoreno12/ccp-fiscal-desktop/commit/4bc72cafe597143248a67fc04d5a2dd413c6386f
           '@
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) { throw 'Esta versão já existe.' }
-          gh release create $tag CCP_Fiscal_Setup.exe CCP_Fiscal_Setup.sha256 CCP_Bridge_0.10.1.zip CCP_Bridge_0.10.1.sha256 --repo $env:GH_REPO --target $env:GITHUB_SHA --title "CCP Fiscal $tag — Estatísticas fiscais" --notes $notes --prerelease --latest=false
+          gh release create $tag CCP_Fiscal_Setup.exe CCP_Fiscal_Setup.sha256 CCP_Bridge_0.10.1.zip CCP_Bridge_0.10.1.sha256 --repo $env:GH_REPO --target $env:GITHUB_SHA --title "CCP Fiscal $tag — Fechamento mensal" --notes $notes --prerelease --latest=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
