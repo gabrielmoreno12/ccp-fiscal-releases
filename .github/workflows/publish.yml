@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build-and-publish:
-    if: github.event.before == '7e40382c519dd2e09b6d5525dcc73ee62b42cdef' && github.ref == 'refs/heads/release/v0.37-beta.1'
+    if: github.event.before == '1d3929fcbb6c5aef02e197c88953919ce5938402' && github.ref == 'refs/heads/release/v0.37-beta.1'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -129,7 +129,7 @@ jobs:
           $notes = @'
           Central de fechamento mensal, retomada segura de lotes e treinamento offline. A competência 2027 está em prévia e a transmissão permanece bloqueada até validação fiscal.
 
-Fonte aprovada https://github.com/gabrielmoreno12/ccp-fiscal-desktop/commit/4bc72cafe597143248a67fc04d5a2dd413c6386f
+          Fonte aprovada https://github.com/gabrielmoreno12/ccp-fiscal-desktop/commit/4bc72cafe597143248a67fc04d5a2dd413c6386f
           '@
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) { throw 'Esta versão já existe.' }
