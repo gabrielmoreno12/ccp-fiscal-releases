@@ -1,7 +1,7 @@
-name: Beta aprovada v0.36-beta.9
+name: Beta aprovada v0.36-beta.10
 on:
   push:
-    branches: ['release/v0.36-beta.9']
+    branches: ['release/v0.36-beta.10']
     paths: ['.github/workflows/publish.yml']
 permissions:
   contents: write
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build-and-publish:
-    if: github.event.before == '8a193ff8c5dad3d93e2d7e5318262961c726ac03' && github.ref == 'refs/heads/release/v0.36-beta.9'
+    if: github.event.before == '284c641a560752c680690ab12750dffa1662bf25' && github.ref == 'refs/heads/release/v0.36-beta.10'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: 8750bb29ba18d7fe20045d0fadcfc258bfa1be99
+          ref: 32d3bb044febd3d57b2d03832640e213be3617a5
           path: src
           persist-credentials: false
       - name: Preparar Python
@@ -35,18 +35,18 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: v0.36-beta.9
+          RELEASE_TAG: v0.36-beta.10
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
           $setupVersion = ((Select-String -Path src/installer/CCP.iss -Pattern '^AppVersion=(.+)$').Matches[0].Groups[1].Value)
-          if ((git -C src rev-parse HEAD) -ne '8750bb29ba18d7fe20045d0fadcfc258bfa1be99') { throw 'Revisão inesperada' }
+          if ((git -C src rev-parse HEAD) -ne '32d3bb044febd3d57b2d03832640e213be3617a5') { throw 'Revisão inesperada' }
           if ("v$setupVersion" -cne $env:RELEASE_TAG) { throw 'Versao do instalador divergente' }
           $actual = (& python -c "import sys; sys.path.insert(0, 'src'); from updater import APP_TAG; print(APP_TAG)").Trim()
           if ($actual -ne $env:RELEASE_TAG) { throw "Tag $env:RELEASE_TAG não corresponde ao aplicativo $actual" }
       - name: Testes e sintaxe
         working-directory: src
         run: |
-          python -m compileall -q bridge_monitor.py bridge_job.py bridge_control.py bridge_archive.py chrome-bridge/native_host.py pgdas_documents.py pgdas_assisted.py app.py core.py credentials.py report.py batch.py company.py updater.py safety.py sat.py
+          python -m compileall -q fiscal_stats.py stats_ui.py bridge_monitor.py bridge_job.py bridge_control.py bridge_archive.py chrome-bridge/native_host.py pgdas_documents.py pgdas_assisted.py app.py core.py credentials.py report.py batch.py company.py updater.py safety.py sat.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -82,7 +82,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Get-FileHash release/CCP_Fiscal_Setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii release/CCP_Fiscal_Setup.sha256
 
-      - name: Verificar migração da beta.8 e abertura da beta.9
+      - name: Verificar migração da beta.9 e abertura da beta.10
         timeout-minutes: 8
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -125,17 +125,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: gabrielmoreno12/ccp-fiscal-releases
         run: |
-          $tag = 'v0.36-beta.9'
+          $tag = 'v0.36-beta.10'
           $notes = @'
-          Beta de homologação com Bridge 0.10.1. Correções no reinício, proteção contra reenvio, validação e recuperação dos PDFs, histórico, conferência do DAS e uso de memória. A partilha divergente na quinta faixa do Anexo III exige revisão.
+          Nova aba Estatísticas no menu lateral do Desktop. Acompanhe a evolução dos últimos seis meses, as cinco maiores empresas por indicador, as situações da Conferência de DAS e os totais de NFS-e. Clique nos gráficos para filtrar por mês, situação ou empresa.
 
-          Feche os processos fiscais antes de atualizar. Se a beta anterior não reiniciar, execute CCP_Fiscal_Setup.exe manualmente. O instalador inclui a extensão em bridge/extension-update. Recarregue a extensão nessa pasta ou atualize a cópia descompactada com o ZIP correspondente. Confira a versão 0.10.1.
+          O painel usa o histórico local e não envia declarações. Períodos antigos podem ter dados incompletos. Um traço indica informação ausente. Novas conferências e consultas completas de NFS-e em produção alimentam os indicadores.
 
-          Use dados fictícios e ambiente de teste. O modo de repetição do produto não impede transmissões reais.
+          Finalize os processos fiscais antes de atualizar. O Bridge permanece na versão 0.10.1. Se já estiver nessa versão, não é preciso reinstalar a extensão.
 
-          Fonte aprovada https://github.com/gabrielmoreno12/ccp-fiscal-desktop/commit/8750bb29ba18d7fe20045d0fadcfc258bfa1be99
+          Fonte aprovada https://github.com/gabrielmoreno12/ccp-fiscal-desktop/commit/32d3bb044febd3d57b2d03832640e213be3617a5
           '@
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) { throw 'Esta versão já existe.' }
-          gh release create $tag CCP_Fiscal_Setup.exe CCP_Fiscal_Setup.sha256 CCP_Bridge_0.10.1.zip CCP_Bridge_0.10.1.sha256 --repo $env:GH_REPO --target $env:GITHUB_SHA --title "CCP Fiscal $tag — Estabilidade e Confiabilidade" --notes $notes --prerelease --latest=false
+          gh release create $tag CCP_Fiscal_Setup.exe CCP_Fiscal_Setup.sha256 CCP_Bridge_0.10.1.zip CCP_Bridge_0.10.1.sha256 --repo $env:GH_REPO --target $env:GITHUB_SHA --title "CCP Fiscal $tag — Estatísticas fiscais" --notes $notes --prerelease --latest=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
