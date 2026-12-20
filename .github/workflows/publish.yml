@@ -1,7 +1,7 @@
-name: Beta aprovada v0.37-beta.1
+name: Beta aprovada v0.38-beta.1
 on:
   push:
-    branches: ['release/v0.37-beta.1']
+    branches: ['release/v0.38-beta.1']
     paths: ['.github/workflows/publish.yml']
 permissions:
   contents: write
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build-and-publish:
-    if: github.event.before == '1d3929fcbb6c5aef02e197c88953919ce5938402' && github.ref == 'refs/heads/release/v0.37-beta.1'
+    if: github.event.before == '15c92d4650a0a4e5591dda0abff9963e7b038e0f' && github.ref == 'refs/heads/release/v0.38-beta.1'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: 4bc72cafe597143248a67fc04d5a2dd413c6386f
+          ref: 9a4068422e1af997e5bedb5eae45ca21244e61d7
           path: src
           persist-credentials: false
       - name: Preparar Python
@@ -35,11 +35,11 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: v0.37-beta.1
+          RELEASE_TAG: v0.38-beta.1
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
           $setupVersion = ((Select-String -Path src/installer/CCP.iss -Pattern '^AppVersion=(.+)$').Matches[0].Groups[1].Value)
-          if ((git -C src rev-parse HEAD) -ne '4bc72cafe597143248a67fc04d5a2dd413c6386f') { throw 'Revisão inesperada' }
+          if ((git -C src rev-parse HEAD) -ne '9a4068422e1af997e5bedb5eae45ca21244e61d7') { throw 'Revisão inesperada' }
           if ("v$setupVersion" -cne $env:RELEASE_TAG) { throw 'Versao do instalador divergente' }
           $actual = (& python -c "import sys; sys.path.insert(0, 'src'); from updater import APP_TAG; print(APP_TAG)").Trim()
           if ($actual -ne $env:RELEASE_TAG) { throw "Tag $env:RELEASE_TAG não corresponde ao aplicativo $actual" }
@@ -125,13 +125,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: gabrielmoreno12/ccp-fiscal-releases
         run: |
-          $tag = 'v0.37-beta.1'
+          $tag = 'v0.38-beta.1'
           $notes = @'
-          Central de fechamento mensal, retomada segura de lotes e treinamento offline. A competência 2027 está em prévia e a transmissão permanece bloqueada até validação fiscal.
+          Recuperação de lotes, backups e modo de simulação offline. A competência 2027 está em prévia e a transmissão permanece bloqueada até validação fiscal.
 
-          Fonte aprovada https://github.com/gabrielmoreno12/ccp-fiscal-desktop/commit/4bc72cafe597143248a67fc04d5a2dd413c6386f
+          Fonte aprovada https://github.com/gabrielmoreno12/ccp-fiscal-desktop/commit/9a4068422e1af997e5bedb5eae45ca21244e61d7
           '@
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) { throw 'Esta versão já existe.' }
-          gh release create $tag CCP_Fiscal_Setup.exe CCP_Fiscal_Setup.sha256 CCP_Bridge_0.10.1.zip CCP_Bridge_0.10.1.sha256 --repo $env:GH_REPO --target $env:GITHUB_SHA --title "CCP Fiscal $tag — Fechamento mensal" --notes $notes --prerelease --latest=false
+          gh release create $tag CCP_Fiscal_Setup.exe CCP_Fiscal_Setup.sha256 CCP_Bridge_0.10.1.zip CCP_Bridge_0.10.1.sha256 --repo $env:GH_REPO --target $env:GITHUB_SHA --title "CCP Fiscal $tag — Recuperação e backups" --notes $notes --prerelease --latest=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
