@@ -1,0 +1,125 @@
+name: Build e publicação
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-099.yml']
+permissions:
+  contents: write
+concurrency:
+  group: ccp-fiscal-release
+  cancel-in-progress: false
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    steps:
+      - name: Validar revisão antes do checkout
+        shell: pwsh
+        env:
+          SOURCE_SHA: a86dff43af038a05ba4e340ee429987b36e2860a
+        run: |
+          if ($env:SOURCE_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Use o SHA completo aprovado.' }
+      - name: Baixar repositório de releases
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Baixar código do aplicativo
+        uses: actions/checkout@v4
+        with:
+          repository: gabrielmoreno12/ccp-fiscal-desktop
+          ref: a86dff43af038a05ba4e340ee429987b36e2860a
+          path: src
+          token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar dependências
+        working-directory: src
+        run: python -m pip install --disable-pip-version-check -r requirements.txt "pyinstaller>=6,<7"
+      - name: Validar versão selecionada
+        shell: pwsh
+        env:
+          RELEASE_TAG: v0.99-beta.1
+        run: |
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
+          $setupVersion = (Select-String -Path src/installer/CCP.iss -Pattern '^AppVersion=(.+)$').Matches.Groups[1].Value
+          if ("v$setupVersion" -cne $env:RELEASE_TAG) { throw 'Versao do instalador divergente' }
+          $actual = (& python -c "import sys; sys.path.insert(0, 'src'); from updater import APP_TAG; print(APP_TAG)").Trim()
+          if ($actual -ne $env:RELEASE_TAG) { throw "Tag $env:RELEASE_TAG não corresponde ao aplicativo $actual" }
+      - name: Testes e sintaxe
+        working-directory: src
+        run: |
+          python -m compileall -q bridge_monitor.py bridge_job.py bridge_control.py bridge_archive.py chrome-bridge/native_host.py pgdas_documents.py pgdas_assisted.py app.py core.py credentials.py report.py batch.py company.py updater.py safety.py sat.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Testar fluxo e diagnóstico da Bridge
+        working-directory: src
+        run: node --test tests/test_bridge_flow.js tests/test_bridge_diagnostic.js
+      - name: Validar atalhos do Windows
+        working-directory: src
+        shell: powershell
+        run: ./tests/test_shortcut_icons.ps1
+      - name: Validar interface do Bridge no Chrome
+        working-directory: src
+        if: hashFiles('src/tests/slate_browser.py') != ''
+        run: |
+          python -m pip install "playwright>=1.50,<2"
+          python tests/slate_browser.py
+      - name: Gerar executável Windows
+        working-directory: src
+        run: python -m PyInstaller --noconfirm --clean --windowed --hidden-import keyring.backends.Windows --onedir --name CCP-NFSe --icon ccp.ico --add-data 'ccp.ico;.' app.py
+      - name: Compilar receptor Chrome
+        working-directory: src
+        run: ./chrome-bridge/build-host.ps1
+      - name: Instalar Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Montar instalador e checksum
+        shell: pwsh
+        working-directory: src
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/CCP.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          (Get-FileHash release/CCP_Fiscal_Setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii release/CCP_Fiscal_Setup.sha256
+      - name: Validar instalação limpa e atualização no Windows
+        shell: pwsh
+        working-directory: src
+        timeout-minutes: 6
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./tests/installer_smoke.ps1
+      - name: Guardar cópia de compilação
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCP-Fiscal-Windows
+          path: |
+            src/release/CCP_Fiscal_Setup.exe
+            src/release/CCP_Fiscal_Setup.sha256
+          if-no-files-found: error
+      - name: Publicar beta ou release estável
+        shell: pwsh
+        env:
+          SOURCE_SHA: a86dff43af038a05ba4e340ee429987b36e2860a
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: v0.99-beta.1
+        run: |
+          $tag = $env:RELEASE_TAG
+          $installer = 'src/release/CCP_Fiscal_Setup.exe'
+          $hashfile = 'src/release/CCP_Fiscal_Setup.sha256'
+          $prerelease = $tag.Contains('-beta.')
+          $notes = if ($prerelease) { 'Candidata RC1 para homologação no escritório. Inclui Central de Homologação, correção da fila e encerramento da sincronização.' } else { 'CCP Fiscal Desktop. Instalador para Windows com verificação de integridade SHA-256.' }
+          $notes += " Fonte aprovada $env:SOURCE_SHA"
+          gh release view $tag --repo $env:GH_REPO *> $null
+          if ($LASTEXITCODE -eq 0) {
+            throw 'A release já existe. Selecione uma nova versão.'
+          } elseif ($prerelease) {
+            gh release create $tag $installer $hashfile --target $env:GITHUB_SHA --title "CCP Fiscal $tag" --notes $notes --prerelease --repo $env:GH_REPO
+          } else {
+            gh release create $tag $installer $hashfile --target $env:GITHUB_SHA --title "CCP Fiscal $tag" --notes $notes --repo $env:GH_REPO
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
