@@ -15,7 +15,7 @@ jobs:
       - name: Validar revisão antes do checkout
         shell: pwsh
         env:
-          SOURCE_SHA: 3a1096afb903c3a4e1c6fc9bd5fca541c6b8455b
+          SOURCE_SHA: 94cbedab74026f8d4637bdefd45e0039fd0c7077
         run: |
           if ($env:SOURCE_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Use o SHA completo aprovado.' }
       - name: Baixar repositório de releases
@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: 3a1096afb903c3a4e1c6fc9bd5fca541c6b8455b
+          ref: 94cbedab74026f8d4637bdefd45e0039fd0c7077
           path: src
           token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -40,7 +40,7 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: v0.99-beta.2
+          RELEASE_TAG: v0.99-beta.3
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
           $setupVersion = (Select-String -Path src/installer/CCP.iss -Pattern '^AppVersion=(.+)$').Matches.Groups[1].Value
@@ -103,16 +103,16 @@ jobs:
       - name: Publicar beta ou release estável
         shell: pwsh
         env:
-          SOURCE_SHA: 3a1096afb903c3a4e1c6fc9bd5fca541c6b8455b
+          SOURCE_SHA: 94cbedab74026f8d4637bdefd45e0039fd0c7077
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: v0.99-beta.2
+          RELEASE_TAG: v0.99-beta.3
         run: |
           $tag = $env:RELEASE_TAG
           $installer = 'src/release/CCP_Fiscal_Setup.exe'
           $hashfile = 'src/release/CCP_Fiscal_Setup.sha256'
           $prerelease = $tag.Contains('-beta.')
-          $notes = if ($prerelease) { 'Inclui os temas Windows XP Retro Black e Luna Blue, com categorias recolhíveis, console e progresso segmentado. Preserva Claro e Escuro e corrige a atualização tardia do Fechamento mensal.' } else { 'CCP Fiscal Desktop. Instalador para Windows com verificação de integridade SHA-256.' }
+          $notes = if ($prerelease) { 'Padroniza os temas XP, barras de progresso, seleção de empresas e navegação. Inclui a Bridge 0.11.0 com novo visual.' } else { 'CCP Fiscal Desktop. Instalador para Windows com verificação de integridade SHA-256.' }
           $notes += " Fonte aprovada $env:SOURCE_SHA"
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) {
