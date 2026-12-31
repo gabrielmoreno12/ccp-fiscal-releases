@@ -25,7 +25,7 @@ jobs:
       - name: Validar revisão antes do checkout
         shell: pwsh
         env:
-          SOURCE_SHA: ${{ inputs.source_ref || '116fb94ef92315c8b797b64e4dfa94abdfb05bc1' }}
+          SOURCE_SHA: ${{ inputs.source_ref || 'c439cc9bb6c80f0326664a0b0be1871bfbc7831d' }}
         run: |
           if ($env:SOURCE_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Use o SHA completo aprovado.' }
       - name: Baixar repositório de releases
@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: ${{ inputs.source_ref || '116fb94ef92315c8b797b64e4dfa94abdfb05bc1' }}
+          ref: ${{ inputs.source_ref || 'c439cc9bb6c80f0326664a0b0be1871bfbc7831d' }}
           path: src
           token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -50,7 +50,7 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.99-beta.9' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.99-beta.10' }}
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
           $setupVersion = (Select-String -Path src/installer/CCP.iss -Pattern '^AppVersion=(.+)$').Matches.Groups[1].Value
@@ -82,7 +82,16 @@ jobs:
           python tests/slate_browser.py
       - name: Gerar executável Windows
         working-directory: src
-        run: python -m PyInstaller --noconfirm --clean --windowed --hidden-import keyring.backends.Windows --onedir --name CCP-NFSe --icon ccp.ico --add-data 'ccp.ico;.' app.py
+        run: python -m PyInstaller --noconfirm --clean --windowed --hidden-import keyring.backends.Windows --hidden-import reinf_api --hidden-import lxml --hidden-import signxml --onedir --name CCP-NFSe --icon ccp.ico --add-data 'ccp.ico;.' --add-data 'schemas/reinf;schemas/reinf' app.py
+      - name: Verificar XSDs da EFD-Reinf no executável
+        working-directory: src
+        shell: pwsh
+        run: |
+          $dir = 'dist/CCP-NFSe/_internal/schemas/reinf'
+          $xsd = @(Get-ChildItem -LiteralPath $dir -Filter '*.xsd' -File -ErrorAction SilentlyContinue)
+          if ($xsd.Count -lt 1) { throw "XSDs oficiais da EFD-Reinf ausentes em $dir" }
+          Write-Host "XSDs da EFD-Reinf empacotados: $($xsd.Count)"
+          $xsd | ForEach-Object { Write-Host $_.FullName }
       - name: Compilar receptor Chrome
         working-directory: src
         run: ./chrome-bridge/build-host.ps1
@@ -106,16 +115,16 @@ jobs:
       - name: Publicar beta ou release estável
         shell: pwsh
         env:
-          SOURCE_SHA: ${{ inputs.source_ref || '116fb94ef92315c8b797b64e4dfa94abdfb05bc1' }}
+          SOURCE_SHA: ${{ inputs.source_ref || 'c439cc9bb6c80f0326664a0b0be1871bfbc7831d' }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.99-beta.9' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.99-beta.10' }}
         run: |
           $tag = $env:RELEASE_TAG
           $installer = 'src/release/CCP_Fiscal_Setup.exe'
           $hashfile = 'src/release/CCP_Fiscal_Setup.sha256'
           $prerelease = $tag.Contains('-beta.')
-          $notes = if ($prerelease) { 'Bridge 0.12.0 • Envio da EFD-Reinf via API (cadastro R-1000 e fechamento R-2099 sem movimento, com validação de recibo), correção do ID do evento EFD-Reinf e restauração da fila de NFS-e ao reabrir o Desktop. O módulo EFD-Reinf ainda não tem interface e foi testado apenas na Produção Restrita; o uso em produção só deve ocorrer após um piloto.' } else { 'CCP Fiscal Desktop. Instalador para Windows com verificação de integridade SHA-256.' }
+          $notes = if ($prerelease) { 'Bridge 0.13.0 • Lote EFD-Reinf: envio do R-2099 sem movimento de todas as empresas pela API oficial com certificado de procurador e download do Relatório de fechamento (PDF) pelo e-CAC via Bridge; backup atômico com espera cancelável ao fechar; correção de bloqueio do banco no primeiro acesso; atualização do pypdf. Envio em Produção da EFD-Reinf fica travado por padrão; usar primeiro em piloto com 1 ou 2 empresas. A captura do PDF no e-CAC ainda não foi validada em ambiente real.' } else { 'CCP Fiscal Desktop. Instalador para Windows com verificação de integridade SHA-256.' }
           $notes += " Fonte aprovada $env:SOURCE_SHA"
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) {
