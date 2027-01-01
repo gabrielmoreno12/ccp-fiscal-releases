@@ -25,7 +25,7 @@ jobs:
       - name: Validar revisão antes do checkout
         shell: pwsh
         env:
-          SOURCE_SHA: ${{ inputs.source_ref || 'f367efcb32dc972020396ee3f1b093bc21854c84' }}
+          SOURCE_SHA: ${{ inputs.source_ref || '14847815765edb1d3e8d377bad01f3bd3cc237a5' }}
         run: |
           if ($env:SOURCE_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Use o SHA completo aprovado.' }
       - name: Baixar repositório de releases
@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gabrielmoreno12/ccp-fiscal-desktop
-          ref: ${{ inputs.source_ref || 'f367efcb32dc972020396ee3f1b093bc21854c84' }}
+          ref: ${{ inputs.source_ref || '14847815765edb1d3e8d377bad01f3bd3cc237a5' }}
           path: src
           token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
           persist-credentials: false
@@ -50,7 +50,7 @@ jobs:
       - name: Validar versão selecionada
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.99-beta.14' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.99-beta.15' }}
         run: |
           if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$') { throw "Formato da tag inválido." }
           $setupVersion = (Select-String -Path src/installer/CCP.iss -Pattern '^AppVersion=(.+)$').Matches.Groups[1].Value
@@ -124,16 +124,16 @@ jobs:
       - name: Publicar beta ou release estável
         shell: pwsh
         env:
-          SOURCE_SHA: ${{ inputs.source_ref || 'f367efcb32dc972020396ee3f1b093bc21854c84' }}
+          SOURCE_SHA: ${{ inputs.source_ref || '14847815765edb1d3e8d377bad01f3bd3cc237a5' }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.version_tag || 'v0.99-beta.14' }}
+          RELEASE_TAG: ${{ inputs.version_tag || 'v0.99-beta.15' }}
         run: |
           $tag = $env:RELEASE_TAG
           $installer = 'src/release/CCP_Fiscal_Setup.exe'
           $hashfile = 'src/release/CCP_Fiscal_Setup.sha256'
           $prerelease = $tag.Contains('-beta.')
-          $notes = if ($prerelease) { 'Bridge 0.15.0 • Sino opcional, troca de perfil pelo início, intervenção humana no CAPTCHA, salto seguro, retomada e folha preservada. Histórico compartilhado com limpeza confirmada e exportação, conferência de recibos e guias na superpasta e aprovação por competência para comércio com faturamento manual no Domínio. Validação em simulação e no Windows. Homologação do fluxo comercial no e-CAC ainda pendente.' } else { 'CCP Fiscal Desktop. Instalador para Windows com verificação de integridade SHA-256.' }
+          $notes = if ($prerelease) { 'Bridge 0.15.1 • Edição de receita independente das notas para empresas com SN identificado, confirmação por competência, restauração do original e recálculo nos Anexos I e III homologados. Preserva validações de identidade, DAS, documentos e reenvio. Segregações especiais continuam em revisão manual. Testes offline e Windows; homologação real no e-CAC pendente.' } else { 'CCP Fiscal Desktop. Instalador para Windows com verificação de integridade SHA-256.' }
           $notes += " Fonte aprovada $env:SOURCE_SHA"
           gh release view $tag --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) {
